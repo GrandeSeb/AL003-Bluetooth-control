@@ -1,0 +1,1273 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#090d16">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="./manifest.json">
+<title>ArcLight003 · 弧光003 蓝牙遥控器</title>
+<style>
+  :root {
+    --bg: #080c14;
+    --panel: #111827;
+    --panel-2: #1a2234;
+    --border: rgba(148, 163, 184, 0.22);
+    --red: #ef4444;
+    --red-glow: rgba(239, 68, 68, 0.45);
+    --green: #10b981;
+    --green-glow: rgba(16, 185, 129, 0.45);
+    --cyan: #06b6d4;
+    --cyan-glow: rgba(6, 182, 212, 0.48);
+    --amber: #f59e0b;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background:
+      radial-gradient(circle at 50% 0%, rgba(239, 68, 68, 0.10), transparent 52%),
+      repeating-linear-gradient(45deg, rgba(255,255,255,0.015) 0 4px, transparent 4px 8px),
+      var(--bg);
+    color: var(--text);
+    font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", system-ui, sans-serif;
+    touch-action: none;
+  }
+
+  /* Main landscape transmitter chassis */
+  .tx-shell {
+    display: grid;
+    grid-template-rows: 46px 1fr;
+    height: 100vh;
+    height: 100dvh;
+    width: 100vw;
+    padding: 8px 12px 10px 12px;
+    gap: 8px;
+  }
+
+  /* Top telemetry bar */
+  .top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: linear-gradient(180deg, #161f33, #0f1625);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 0 12px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.07);
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    font-size: 14px;
+  }
+  .brand .dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--red);
+    box-shadow: 0 0 8px var(--red);
+  }
+  .brand .dot.connected {
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+  }
+  .brand .tag {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: rgba(239, 68, 68, 0.16);
+    color: #fca5a5;
+    border: 1px solid rgba(239, 68, 68, 0.35);
+  }
+  .top-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .pill-btn {
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 6px 11px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: transform 0.08s, background 0.15s, border-color 0.15s;
+  }
+  .pill-btn:active { transform: scale(0.95); }
+  .pill-btn.primary {
+    background: linear-gradient(180deg, #0284c7, #0369a1);
+    border-color: #38bdf8;
+  }
+  .pill-btn.connected {
+    background: linear-gradient(180deg, #059669, #047857);
+    border-color: #34d399;
+  }
+  .pill-btn.sim-on {
+    background: rgba(245, 158, 11, 0.2);
+    border-color: var(--amber);
+    color: #fde68a;
+  }
+
+  /* Main 3-column RC deck: Left Throttle | Center F1 Console | Right Steering Wheel */
+  .deck {
+    display: grid;
+    grid-template-columns: minmax(175px, 24%) 1fr minmax(205px, 28%);
+    gap: 10px;
+    min-height: 0;
+  }
+
+  .card {
+    background: linear-gradient(180deg, rgba(22, 30, 48, 0.96), rgba(13, 19, 32, 0.98));
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    min-height: 0;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.06);
+  }
+  .card-label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: var(--muted);
+    text-transform: uppercase;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+
+  /* ===== LEFT: THROTTLE TRIGGER ===== */
+  .throttle-wrap {
+    flex: 1;
+    display: flex;
+    align-items: stretch;
+    gap: 10px;
+    min-height: 0;
+  }
+  .throttle-track {
+    flex: 1;
+    position: relative;
+    background: #070b12;
+    border: 2px solid #293548;
+    border-radius: 16px;
+    overflow: hidden;
+    touch-action: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 0;
+  }
+  .track-zone {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    z-index: 1;
+    pointer-events: none;
+  }
+  .track-zone.fwd { color: #34d399; }
+  .track-zone.rev { color: #f87171; }
+  .track-center-line {
+    position: absolute;
+    left: 10%;
+    right: 10%;
+    top: 50%;
+    height: 2px;
+    background: rgba(148,163,184,0.35);
+    pointer-events: none;
+  }
+  .throttle-fill {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 0%;
+    pointer-events: none;
+    transition: background 0.1s;
+  }
+  .throttle-thumb {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    height: 52px;
+    top: calc(50% - 26px);
+    border-radius: 11px;
+    background: linear-gradient(180deg, #334155, #1e293b);
+    border: 2px solid #64748b;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.2);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    z-index: 2;
+    pointer-events: none;
+  }
+  .throttle-thumb .grip {
+    width: 34px;
+    height: 3px;
+    border-radius: 2px;
+    background: #94a3b8;
+  }
+  .throttle-thumb.active-fwd { border-color: var(--green); box-shadow: 0 0 14px var(--green-glow); }
+  .throttle-thumb.active-rev { border-color: var(--red); box-shadow: 0 0 14px var(--red-glow); }
+
+  .gear-col {
+    width: 44px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .gear-btn {
+    flex: 1;
+    border: 1px solid var(--border);
+    background: #0d1422;
+    color: var(--muted);
+    border-radius: 9px;
+    font-weight: 800;
+    font-size: 13px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  .gear-btn span { font-size: 9px; font-weight: 500; opacity: 0.7; }
+  .gear-btn.active {
+    background: linear-gradient(180deg, #dc2626, #991b1b);
+    border-color: #fca5a5;
+    color: #fff;
+    box-shadow: 0 0 10px var(--red-glow);
+  }
+
+  /* ===== CENTER: F1 TELEMETRY + START BUTTON + DRS BUTTON ===== */
+  .center-card {
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .hud-screen {
+    background: #05080f;
+    border: 1px solid #26344b;
+    border-radius: 10px;
+    padding: 7px 10px;
+    display: grid;
+    grid-template-columns: 1fr 122px;
+    align-items: center;
+    gap: 8px;
+    box-shadow: inset 0 2px 10px rgba(0,0,0,0.7);
+  }
+  .hud-stats {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 5px 8px;
+  }
+  .stat {
+    background: rgba(30, 41, 59, 0.45);
+    border-radius: 6px;
+    padding: 4px 7px;
+    border-left: 2px solid #38bdf8;
+  }
+  .stat .k { font-size: 9px; color: var(--muted); }
+  .stat .v { font-family: Consolas, monospace; font-size: 13px; font-weight: 800; color: #fff; }
+  .stat.drs-stat { border-left-color: var(--cyan); }
+  .stat.eng-stat { border-left-color: var(--red); }
+
+  /* Primary Twin Controls: ENGINE START & DRS WING */
+  .hero-controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    flex: 1;
+    min-height: 82px;
+  }
+
+  /* Push-to-Start metallic button */
+  .start-btn {
+    border-radius: 14px;
+    border: 2px solid #7f1d1d;
+    background: radial-gradient(circle at 50% 35%, #3b1318, #16090c);
+    color: #fecaca;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    position: relative;
+    overflow: hidden;
+    transition: all 0.15s;
+    box-shadow: inset 0 2px 6px rgba(255,255,255,0.08), 0 4px 14px rgba(0,0,0,0.5);
+  }
+  .start-btn:active { transform: scale(0.96); }
+  .start-ring {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 3px solid var(--red);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 17px;
+    box-shadow: 0 0 12px var(--red-glow);
+  }
+  .start-btn .title { font-size: 12px; font-weight: 900; letter-spacing: 0.8px; }
+  .start-btn .sub { font-size: 9.5px; color: #fca5a5; }
+  .start-btn.armed {
+    border-color: #34d399;
+    background: radial-gradient(circle at 50% 35%, #0b3b2c, #071b15);
+    color: #ecfdf5;
+    box-shadow: 0 0 18px var(--green-glow), inset 0 2px 6px rgba(255,255,255,0.12);
+  }
+  .start-btn.armed .start-ring {
+    border-color: #34d399;
+    box-shadow: 0 0 14px var(--green-glow);
+  }
+  .start-btn.armed .sub { color: #6ee7b7; }
+
+  /* Dedicated DRS Button */
+  .drs-btn {
+    border-radius: 14px;
+    border: 2px solid #1e3a4c;
+    background: radial-gradient(circle at 50% 35%, #112636, #09131d);
+    color: #bae6fd;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    transition: all 0.15s;
+    box-shadow: inset 0 2px 6px rgba(255,255,255,0.07), 0 4px 14px rgba(0,0,0,0.5);
+  }
+  .drs-btn:active { transform: scale(0.96); }
+  .drs-badge {
+    font-family: Consolas, monospace;
+    font-size: 18px;
+    font-weight: 900;
+    letter-spacing: 2px;
+    padding: 3px 12px;
+    border-radius: 6px;
+    border: 2px solid #38bdf8;
+    color: #38bdf8;
+  }
+  .drs-btn .title { font-size: 11px; font-weight: 800; }
+  .drs-btn .sub { font-size: 9.5px; color: #7dd3fc; }
+  .drs-btn.open {
+    border-color: #22d3ee;
+    background: radial-gradient(circle at 50% 35%, #0c4a58, #072028);
+    box-shadow: 0 0 20px var(--cyan-glow), inset 0 2px 8px rgba(255,255,255,0.16);
+  }
+  .drs-btn.open .drs-badge {
+    background: #06b6d4;
+    color: #04131a;
+    border-color: #a5f3fc;
+    box-shadow: 0 0 12px var(--cyan-glow);
+  }
+
+  /* Quick function bar */
+  .fn-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+  .fn-btn {
+    border: 1px solid var(--border);
+    background: #141d30;
+    color: #e2e8f0;
+    border-radius: 8px;
+    padding: 7px 4px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    text-align: center;
+  }
+  .fn-btn:active { transform: scale(0.95); }
+  .fn-btn.active {
+    background: rgba(6, 182, 212, 0.22);
+    border-color: var(--cyan);
+    color: #67e8f9;
+  }
+  .fn-btn.stop {
+    background: rgba(239, 68, 68, 0.18);
+    border-color: rgba(239, 68, 68, 0.55);
+    color: #fca5a5;
+  }
+
+  .log-strip {
+    background: #05080f;
+    border: 1px solid #1e293b;
+    border-radius: 7px;
+    padding: 4px 8px;
+    font-family: Consolas, monospace;
+    font-size: 10px;
+    color: #94a3b8;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* ===== RIGHT: RC STEERING WHEEL ===== */
+  .steer-wrap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    min-height: 0;
+  }
+  .wheel-stage {
+    flex: 1;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    touch-action: none;
+    min-height: 0;
+  }
+  .rc-wheel {
+    width: min(172px, 38vh);
+    height: min(172px, 38vh);
+    border-radius: 50%;
+    border: 14px solid #1e293b;
+    background: radial-gradient(circle, #172033 0%, #090e18 70%);
+    box-shadow:
+      0 0 0 2px #475569,
+      inset 0 0 18px rgba(0,0,0,0.85),
+      0 8px 20px rgba(0,0,0,0.6);
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    transition: box-shadow 0.12s;
+  }
+  .rc-wheel.turning {
+    box-shadow: 0 0 0 2px var(--red), 0 0 18px var(--red-glow), inset 0 0 18px rgba(0,0,0,0.85);
+  }
+  /* Top red racing center marker */
+  .rc-wheel::before {
+    content: "";
+    position: absolute;
+    top: -14px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 10px;
+    height: 14px;
+    background: var(--red);
+    border-radius: 2px;
+  }
+  /* Spokes */
+  .spoke-h {
+    position: absolute;
+    left: 8%;
+    right: 8%;
+    height: 12px;
+    background: linear-gradient(180deg, #475569, #1e293b);
+    border-radius: 4px;
+  }
+  .spoke-v {
+    position: absolute;
+    bottom: 8%;
+    top: 50%;
+    width: 12px;
+    background: linear-gradient(90deg, #475569, #1e293b);
+    border-radius: 4px;
+  }
+  .wheel-hub {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #dc2626, #7f1d1d);
+    border: 2px solid #fca5a5;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: Consolas, monospace;
+    font-size: 11px;
+    font-weight: 900;
+    color: #fff;
+  }
+  .steer-btns {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1.1fr 1fr;
+    gap: 6px;
+  }
+  .steer-pad {
+    border: 1px solid var(--border);
+    background: #141d30;
+    color: #fff;
+    border-radius: 9px;
+    padding: 8px 4px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    text-align: center;
+  }
+  .steer-pad:active { background: #1e3a5f; border-color: #38bdf8; }
+
+  /* Modal for Bluetooth Device Selection */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(2, 6, 23, 0.8);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+    padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    width: min(440px, 95vw);
+    max-height: 85vh;
+    background: #111827;
+    border: 1px solid #334155;
+    border-radius: 14px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .modal-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: 800;
+    font-size: 14px;
+  }
+  .dev-list {
+    overflow-y: auto;
+    max-height: 46vh;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .dev-item {
+    border: 1px solid #334155;
+    background: #1e293b;
+    border-radius: 9px;
+    padding: 9px 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+  }
+  .dev-item:active { background: #0f172a; }
+  .dev-name { font-weight: 700; font-size: 13px; }
+  .dev-addr { font-family: Consolas, monospace; font-size: 10px; color: var(--muted); }
+
+  /* Portrait fallback: stack neatly if user holds phone vertically */
+  @media (orientation: portrait) and (max-width: 640px) {
+    .tx-shell { padding: 6px; }
+    .deck {
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: auto 1fr;
+    }
+    .center-card { grid-column: 1 / -1; grid-row: 1; }
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    top: 56px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.96);
+    border: 1px solid var(--amber);
+    color: #fef3c7;
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 700;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+    z-index: 60;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="tx-shell">
+  <!-- TOP BAR -->
+  <header class="top-bar">
+    <div class="brand">
+      <span class="dot" id="btDot"></span>
+      <span>ArcLight003 · 弧光003</span>
+      <span class="tag">F1 RC TX</span>
+    </div>
+    <div class="top-actions">
+      <button class="pill-btn" id="btnSim" onclick="toggleSim()">离线仿真</button>
+      <button class="pill-btn primary" id="btnBt" onclick="openBtConnect()">连接蓝牙</button>
+    </div>
+  </header>
+
+  <!-- MAIN RC DECK -->
+  <main class="deck">
+    <!-- LEFT: THROTTLE TRIGGER -->
+    <section class="card">
+      <div class="card-label">
+        <span>油门扳机 THROTTLE</span>
+        <span id="lblThrottle">0%</span>
+      </div>
+      <div class="throttle-wrap">
+        <div class="throttle-track" id="throttleTrack">
+          <div class="track-zone fwd">▲ 前进 FWD</div>
+          <div class="track-center-line"></div>
+          <div class="throttle-fill" id="throttleFill"></div>
+          <div class="throttle-thumb" id="throttleThumb">
+            <div class="grip"></div>
+            <div class="grip"></div>
+            <div class="grip"></div>
+          </div>
+          <div class="track-zone rev">▼ 倒车 REV</div>
+        </div>
+        <div class="gear-col">
+          <button class="gear-btn" id="g3" onclick="setGear(3)">G3<span>高速</span></button>
+          <button class="gear-btn active" id="g2" onclick="setGear(2)">G2<span>中速</span></button>
+          <button class="gear-btn" id="g1" onclick="setGear(1)">G1<span>低速</span></button>
+        </div>
+      </div>
+    </section>
+
+    <!-- CENTER: TELEMETRY + START BUTTON + DRS BUTTON -->
+    <section class="card center-card">
+      <div class="hud-screen">
+        <div class="hud-stats">
+          <div class="stat eng-stat">
+            <div class="k">引擎状态 ENGINE</div>
+            <div class="v" id="hudEngine">STANDBY</div>
+          </div>
+          <div class="stat drs-stat">
+            <div class="k">尾翼 DRS WING</div>
+            <div class="v" id="hudDrs">CLOSED</div>
+          </div>
+          <div class="stat">
+            <div class="k">转向角 STEER</div>
+            <div class="v" id="hudSteer">0°</div>
+          </div>
+          <div class="stat">
+            <div class="k">模式 / 档位</div>
+            <div class="v" id="hudMode">MAN · G2</div>
+          </div>
+        </div>
+        <!-- Live mini F1 car SVG indicator -->
+        <svg viewBox="0 0 130 68" width="122" height="62" aria-label="ArcLight003状态图示">
+          <!-- Rear wing (DRS) -->
+          <rect id="svgDrs" x="6" y="12" width="10" height="44" rx="2" fill="#ef4444" stroke="#fca5a5" stroke-width="1"/>
+          <!-- Rear wheels -->
+          <rect x="20" y="6" width="18" height="9" rx="2" fill="#334155"/>
+          <rect x="20" y="53" width="18" height="9" rx="2" fill="#334155"/>
+          <!-- Body -->
+          <path d="M22,22 L76,18 L112,28 L112,40 L76,50 L22,46 Z" fill="#1e293b" stroke="#94a3b8" stroke-width="1.2"/>
+          <!-- Tail light -->
+          <rect id="svgTail" x="17" y="29" width="4" height="10" rx="1" fill="#3b82f6"/>
+          <!-- Front wing -->
+          <rect x="110" y="10" width="12" height="48" rx="2" fill="#ef4444"/>
+          <!-- Front wheels (rotate live!) -->
+          <g id="svgFL" transform="translate(94, 11) rotate(0)">
+            <rect x="-9" y="-4" width="18" height="8" rx="2" fill="#e2e8f0"/>
+          </g>
+          <g id="svgFR" transform="translate(94, 57) rotate(0)">
+            <rect x="-9" y="-4" width="18" height="8" rx="2" fill="#e2e8f0"/>
+          </g>
+        </svg>
+      </div>
+
+      <!-- DEDICATED START BUTTON & DRS BUTTON -->
+      <div class="hero-controls">
+        <button class="start-btn" id="btnStart" onclick="toggleEngine()">
+          <div class="start-ring">⏻</div>
+          <div class="title" id="startTitle">启动引擎 START</div>
+          <div class="sub" id="startSub">点击解锁油门与转向</div>
+        </button>
+
+        <button class="drs-btn" id="btnDrs" onclick="toggleDrs()">
+          <div class="drs-badge">DRS</div>
+          <div class="title" id="drsTitle">尾翼已关闭</div>
+          <div class="sub">点击切换尾翼开/合 (k)</div>
+        </button>
+      </div>
+
+      <!-- SECONDARY SHOW-CAR ACTIONS -->
+      <div class="fn-row">
+        <button class="fn-btn" id="btnAuto" onclick="toggleAuto()">自动演示</button>
+        <button class="fn-btn" id="btnLight" onclick="cycleLight()">尾灯模式</button>
+        <button class="fn-btn" onclick="runSelfTest()">上电自检</button>
+        <button class="fn-btn stop" onclick="emergencyStop()">急刹 STOP</button>
+      </div>
+
+      <div class="log-strip" id="logStrip">TX/RX: 就绪 · 支持 HC-05/06 经典蓝牙 (APK) 与 BLE 蓝牙 (网页)</div>
+    </section>
+
+    <!-- RIGHT: STEERING WHEEL -->
+    <section class="card">
+      <div class="card-label">
+        <span>方向盘 STEERING</span>
+        <span id="lblSteer">0°</span>
+      </div>
+      <div class="steer-wrap">
+        <div class="wheel-stage" id="wheelStage">
+          <div class="rc-wheel" id="rcWheel">
+            <div class="spoke-h"></div>
+            <div class="spoke-v"></div>
+            <div class="wheel-hub" id="wheelHub">0°</div>
+          </div>
+        </div>
+        <div class="steer-btns">
+          <button class="steer-pad" onclick="nudgeSteer(-7)">◀ 左 -7°</button>
+          <button class="steer-pad" onclick="centerSteer()">回中 0°</button>
+          <button class="steer-pad" onclick="nudgeSteer(7)">右 +7° ▶</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- BLUETOOTH MODAL -->
+<div class="modal-backdrop" id="btModal">
+  <div class="modal">
+    <div class="modal-head">
+      <span id="modalTitle">选择蓝牙设备（HC-05 / HC-06 / BLE）</span>
+      <button class="pill-btn" onclick="closeBtModal()">关闭</button>
+    </div>
+    <div style="font-size:11px;color:#94a3b8;line-height:1.45;" id="modalHint">
+      请先在手机系统蓝牙设置中配对 HC-05/06（默认配对码 1234 或 0000），再点击下方设备连接。
+    </div>
+    <div class="dev-list" id="devList"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;">
+      <button class="pill-btn" onclick="refreshNativeDevices()">刷新配对列表</button>
+      <button class="pill-btn primary" onclick="connectWebBle()">扫描 BLE 设备</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  /* ==================== STATE ==================== */
+  const state = {
+    connected: false,
+    transport: 'NONE',   // 'ANDROID_SPP' | 'ANDROID_BLE' | 'WEB_BLE' | 'SIM'
+    deviceName: '',
+    armed: false,        // Independent Engine Start state
+    drsOpen: false,      // Independent DRS wing state
+    autoDemo: false,
+    gear: 2,             // 1..3 (matches AL003 default GEAR2_PWM)
+    steerDeg: 0,         // -28..+28 in 7-deg steps (matches AL003 STEER_STEP_DEG)
+    throttleDir: 0,      // -1, 0, +1
+    lightIdx: 0
+  };
+
+  let bleDevice = null;
+  let bleChar = null;
+  let throttleTimer = null;
+  let toastTimer = null;
+
+  /* ==================== HELPERS ==================== */
+  const $ = id => document.getElementById(id);
+
+  function showToast(msg) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
+  }
+
+  function logLine(msg) {
+    const t = new Date().toTimeString().slice(0, 8);
+    $('logStrip').textContent = `[${t}] ${msg}`;
+  }
+
+  function vibrate(ms) {
+    if (navigator.vibrate) navigator.vibrate(ms);
+  }
+
+  function updateUI() {
+    // Top bar
+    $('btDot').classList.toggle('connected', state.connected);
+    const btnBt = $('btnBt');
+    if (state.connected && state.transport !== 'SIM') {
+      btnBt.textContent = `已连: ${state.deviceName || 'BT'}`;
+      btnBt.classList.add('connected');
+      btnBt.classList.remove('primary');
+    } else {
+      btnBt.textContent = '连接蓝牙';
+      btnBt.classList.remove('connected');
+      btnBt.classList.add('primary');
+    }
+    $('btnSim').classList.toggle('sim-on', state.transport === 'SIM');
+    $('btnSim').textContent = state.transport === 'SIM' ? '仿真中 ✓' : '离线仿真';
+
+    // Engine Start button
+    const btnStart = $('btnStart');
+    btnStart.classList.toggle('armed', state.armed);
+    $('startTitle').textContent = state.armed ? '熄火停机 STOP' : '启动引擎 START';
+    $('startSub').textContent = state.armed ? '操控已解锁 · 点击熄火' : '点击解锁油门与转向';
+    $('hudEngine').textContent = state.autoDemo ? 'AUTO DEMO' : (state.armed ? 'ARMED' : 'STANDBY');
+    $('hudEngine').style.color = state.armed ? '#34d399' : '#fca5a5';
+
+    // DRS button
+    const btnDrs = $('btnDrs');
+    btnDrs.classList.toggle('open', state.drsOpen);
+    $('drsTitle').textContent = state.drsOpen ? '尾翼已展开 OPEN' : '尾翼已关闭';
+    $('hudDrs').textContent = state.drsOpen ? 'OPEN' : 'CLOSED';
+    $('hudDrs').style.color = state.drsOpen ? '#22d3ee' : '#94a3b8';
+
+    // Auto button
+    $('btnAuto').classList.toggle('active', state.autoDemo);
+    $('btnAuto').textContent = state.autoDemo ? '演示中...' : '自动演示';
+
+    // Gear & Mode
+    [1, 2, 3].forEach(g => $('g' + g).classList.toggle('active', state.gear === g));
+    $('hudMode').textContent = `${state.autoDemo ? 'AUT' : 'MAN'} · G${state.gear}`;
+
+    // Steering & Mini F1 SVG
+    const sTxt = `${state.steerDeg > 0 ? '+' : ''}${state.steerDeg}°`;
+    $('hudSteer').textContent = sTxt;
+    $('lblSteer').textContent = sTxt;
+    $('wheelHub').textContent = sTxt;
+    const visualRot = state.steerDeg * 2.4; // amplify visually on wheel dial
+    $('rcWheel').style.transform = `rotate(${visualRot}deg)`;
+    $('rcWheel').classList.toggle('turning', state.steerDeg !== 0);
+    $('svgFL').setAttribute('transform', `translate(94, 11) rotate(${state.steerDeg})`);
+    $('svgFR').setAttribute('transform', `translate(94, 57) rotate(${state.steerDeg})`);
+    $('svgDrs').setAttribute('fill', state.drsOpen ? '#06b6d4' : '#ef4444');
+    $('svgDrs').setAttribute('width', state.drsOpen ? '6' : '10');
+    $('svgTail').setAttribute('fill',
+      state.throttleDir < 0 ? '#ef4444' :
+      state.drsOpen ? '#06b6d4' :
+      state.throttleDir > 0 ? '#10b981' : '#3b82f6'
+    );
+  }
+
+  /* ==================== BLUETOOTH TRANSPORT ==================== */
+  function sendCmd(ch) {
+    if (!state.connected) {
+      showToast('请先点击右上角「连接蓝牙」或「离线仿真」');
+      return false;
+    }
+    logLine(`TX → '${ch}' (${state.transport})`);
+    if (state.transport === 'SIM') return true;
+
+    try {
+      if (state.transport === 'ANDROID_SPP' || state.transport === 'ANDROID_BLE') {
+        window.AndroidBT.send(ch);
+        return true;
+      }
+      if (state.transport === 'WEB_BLE' && bleChar) {
+        const data = new TextEncoder().encode(ch);
+        if (bleChar.writeValueWithoutResponse) {
+          bleChar.writeValueWithoutResponse(data).catch(() => {});
+        } else {
+          bleChar.writeValue(data).catch(() => {});
+        }
+        return true;
+      }
+    } catch (e) {
+      logLine('发送失败: ' + e.message);
+    }
+    return false;
+  }
+
+  // Callbacks invoked by Android native BluetoothBridge
+  window.onNativeBtConnected = (name, mode) => {
+    state.connected = true;
+    state.transport = mode === 'BLE' ? 'ANDROID_BLE' : 'ANDROID_SPP';
+    state.deviceName = name;
+    closeBtModal();
+    showToast(`已连接 ${name}`);
+    logLine(`蓝牙已连接: ${name} (${mode})`);
+    updateUI();
+  };
+  window.onNativeBtDisconnected = (reason) => {
+    state.connected = false;
+    state.transport = 'NONE';
+    state.deviceName = '';
+    state.armed = false;
+    stopThrottleLoop();
+    showToast(reason || '蓝牙已断开');
+    logLine(`蓝牙断开: ${reason || ''}`);
+    updateUI();
+  };
+  window.onNativeBtRx = (text) => {
+    logLine(`RX ← ${text.trim()}`);
+  };
+
+  window.toggleSim = () => {
+    if (state.transport === 'SIM') {
+      state.connected = false;
+      state.transport = 'NONE';
+      state.armed = false;
+      stopThrottleLoop();
+      showToast('已退出离线仿真');
+    } else {
+      state.connected = true;
+      state.transport = 'SIM';
+      state.deviceName = 'SIM';
+      showToast('离线仿真已开启：可自由测试所有操控');
+    }
+    updateUI();
+  };
+
+  window.openBtConnect = () => {
+    if (state.connected && state.transport !== 'SIM') {
+      if (confirm(`断开当前蓝牙连接 (${state.deviceName})？`)) {
+        if (window.AndroidBT) window.AndroidBT.disconnect();
+        if (bleDevice && bleDevice.gatt.connected) bleDevice.gatt.disconnect();
+        state.connected = false;
+        state.transport = 'NONE';
+        state.armed = false;
+        stopThrottleLoop();
+        updateUI();
+      }
+      return;
+    }
+
+    if (window.AndroidBT) {
+      $('btModal').classList.add('open');
+      refreshNativeDevices();
+    } else {
+      // Browser environment: show modal with Web Bluetooth BLE option + guidance
+      $('btModal').classList.add('open');
+      $('modalHint').textContent = '当前为手机/电脑浏览器模式：可直接点击下方「扫描 BLE 设备」连接 BLE 模块；若是经典蓝牙 HC-05/06，请安装配套 Android APK 或使用「离线仿真」体验界面。';
+      $('devList').innerHTML = '<div style="font-size:12px;color:#94a3b8;padding:10px;text-align:center;">浏览器不支持直接扫描经典蓝牙 HC-05/06，请点击右下角「扫描 BLE 设备」或安装安卓 APK。</div>';
+    }
+  };
+
+  window.closeBtModal = () => $('btModal').classList.remove('open');
+
+  window.refreshNativeDevices = () => {
+    if (!window.AndroidBT) return;
+    try {
+      const list = JSON.parse(window.AndroidBT.getPairedDevices());
+      const box = $('devList');
+      if (!list.length) {
+        box.innerHTML = '<div style="font-size:12px;color:#94a3b8;padding:12px;text-align:center;">未发现已配对蓝牙设备，请先在手机系统设置里配对 HC-05 / HC-06。</div>';
+        return;
+      }
+      box.innerHTML = list.map(d => `
+        <div class="dev-item" onclick="connectNativeSpp('${d.address}','${(d.name || 'BT').replace(/'/g, '')}')">
+          <div>
+            <div class="dev-name">${d.name || '未命名蓝牙'}</div>
+            <div class="dev-addr">${d.address}</div>
+          </div>
+          <span class="pill-btn primary" style="pointer-events:none;">连接 SPP</span>
+        </div>
+      `).join('');
+    } catch (e) {
+      showToast('读取配对列表失败，请授予蓝牙权限');
+    }
+  };
+
+  window.connectNativeSpp = (addr, name) => {
+    showToast(`正在连接 ${name}...`);
+    window.AndroidBT.connectSpp(addr, name);
+  };
+
+  window.connectWebBle = async () => {
+    if (!navigator.bluetooth) {
+      showToast('当前浏览器不支持 Web Bluetooth，请用安卓 Chrome 或安装 APK');
+      return;
+    }
+    try {
+      const UART_SERVICES = [0xFFE0, '6e400001-b5a3-f393-e0a9-e50e24dcca9e'];
+      bleDevice = await navigator.bluetooth.requestDevice({
+        acceptAllDevices: true,
+        optionalServices: UART_SERVICES
+      });
+      bleDevice.addEventListener('gattserverdisconnected', () => {
+        state.connected = false;
+        state.transport = 'NONE';
+        state.armed = false;
+        stopThrottleLoop();
+        showToast('BLE 蓝牙已断开');
+        updateUI();
+      });
+      const server = await bleDevice.gatt.connect();
+      let foundChar = null;
+      for (const svcId of UART_SERVICES) {
+        try {
+          const svc = await server.getPrimaryService(svcId);
+          const chars = await svc.getCharacteristics();
+          foundChar = chars.find(c => c.properties.write || c.properties.writeWithoutResponse);
+          if (foundChar) break;
+        } catch (_) {}
+      }
+      if (!foundChar) {
+        showToast('未找到可写串口特征值 (FFE1/NUS)');
+        return;
+      }
+      bleChar = foundChar;
+      state.connected = true;
+      state.transport = 'WEB_BLE';
+      state.deviceName = bleDevice.name || 'BLE';
+      closeBtModal();
+      showToast(`BLE 已连接: ${state.deviceName}`);
+      updateUI();
+    } catch (e) {
+      if (e.name !== 'NotFoundError') showToast('BLE 连接取消或失败');
+    }
+  };
+
+  /* ==================== CORE BUTTONS ==================== */
+  window.toggleEngine = () => {
+    if (!state.connected) {
+      showToast('请先连接蓝牙，或点击右上角「离线仿真」');
+      return;
+    }
+    vibrate(35);
+    if (!state.armed) {
+      state.armed = true;
+      state.autoDemo = false;
+      state.steerDeg = 0;
+      sendCmd('c'); // center steering on startup
+      showToast('引擎已启动 · 油门与转向已解锁');
+    } else {
+      state.armed = false;
+      state.autoDemo = false;
+      stopThrottleLoop();
+      sendCmd('x'); // immediate stop
+      showToast('引擎已熄火停机');
+    }
+    updateUI();
+  };
+
+  window.toggleDrs = () => {
+    if (!state.connected) {
+      showToast('请先连接蓝牙或开启仿真');
+      return;
+    }
+    vibrate(25);
+    state.drsOpen = !state.drsOpen;
+    sendCmd('k');
+    showToast(state.drsOpen ? 'DRS 尾翼已展开' : 'DRS 尾翼已关闭');
+    updateUI();
+  };
+
+  window.toggleAuto = () => {
+    if (!state.connected) { showToast('请先连接蓝牙或开启仿真'); return; }
+    vibrate(25);
+    stopThrottleLoop();
+    state.autoDemo = !state.autoDemo;
+    if (state.autoDemo) state.armed = true;
+    sendCmd('m');
+    showToast(state.autoDemo ? '已开启 10 秒自动展车演示' : '已退出自动演示');
+    updateUI();
+  };
+
+  window.cycleLight = () => {
+    if (!state.connected) { showToast('请先连接蓝牙或开启仿真'); return; }
+    vibrate(15);
+    state.lightIdx = (state.lightIdx + 1) % 3;
+    sendCmd('l');
+    const names = ['自动联动灯', 'F1 4Hz 雨灯爆闪', '展车炫彩循环'];
+    showToast('尾灯模式: ' + names[state.lightIdx]);
+  };
+
+  window.runSelfTest = () => {
+    if (!state.connected) { showToast('请先连接蓝牙或开启仿真'); return; }
+    vibrate(30);
+    stopThrottleLoop();
+    state.autoDemo = false;
+    sendCmd('t');
+    showToast('已触发上电自检流程');
+    updateUI();
+  };
+
+  window.emergencyStop = () => {
+    vibrate(50);
+    stopThrottleLoop();
+    state.autoDemo = false;
+    state.throttleDir = 0;
+    if (state.connected) sendCmd('x');
+    showToast('已发送急刹停车指令 (x)');
+    updateUI();
+  };
+
+  window.setGear = (target) => {
+    if (!state.connected) { showToast('请先连接蓝牙或开启仿真'); return; }
+    vibrate(15);
+    while (state.gear < target) { sendCmd('+'); state.gear++; }
+    while (state.gear > target) { sendCmd('-'); state.gear--; }
+    updateUI();
+  };
+
+  /* ==================== THROTTLE TRIGGER (MULTI-TOUCH + 150ms HEARTBEAT) ==================== */
+  const track = $('throttleTrack');
+  const thumb = $('throttleThumb');
+  const fill  = $('throttleFill');
+  let throttlePid = null;
+
+  function stopThrottleLoop() {
+    clearInterval(throttleTimer);
+    throttleTimer = null;
+    state.throttleDir = 0;
+    thumb.style.top = 'calc(50% - 26px)';
+    thumb.classList.remove('active-fwd', 'active-rev');
+    fill.style.height = '0%';
+    $('lblThrottle').textContent = '0%';
+  }
+
+  function applyThrottlePointer(clientY) {
+    const rect = track.getBoundingClientRect();
+    let norm = (rect.top + rect.height / 2 - clientY) / (rect.height / 2 - 28);
+    norm = Math.max(-1, Math.min(1, norm));
+
+    const pct = Math.round(norm * 100);
+    $('lblThrottle').textContent = `${pct > 0 ? '+' : ''}${pct}%`;
+    const offsetPx = -norm * (rect.height / 2 - 30);
+    thumb.style.top = `calc(50% - 26px + ${offsetPx}px)`;
+
+    if (norm > 0.18) {
+      thumb.classList.add('active-fwd');
+      thumb.classList.remove('active-rev');
+      fill.style.top = `${50 - norm * 50}%`;
+      fill.style.height = `${norm * 50}%`;
+      fill.style.background = 'linear-gradient(180deg, rgba(16,185,129,0.55), rgba(16,185,129,0.08))';
+      if (state.throttleDir !== 1) {
+        state.throttleDir = 1;
+        state.autoDemo = false;
+        sendCmd('w');
+        clearInterval(throttleTimer);
+        throttleTimer = setInterval(() => sendCmd('w'), 150);
+        updateUI();
+      }
+    } else if (norm < -0.18) {
+      thumb.classList.add('active-rev');
+      thumb.classList.remove('active-fwd');
+      fill.style.top = '50%';
+      fill.style.height = `${-norm * 50}%`;
+      fill.style.background = 'linear-gradient(180deg, rgba(239,68,68,0.08), rgba(239,68,68,0.55))';
+      if (state.throttleDir !== -1) {
+        state.throttleDir = -1;
+        state.autoDemo = false;
+        sendCmd('s');
+        clearInterval(throttleTimer);
+        throttleTimer = setInterval(() => sendCmd('s'), 150);
+        updateUI();
+      }
+    } else {
+      if (state.throttleDir !== 0) {
+        state.throttleDir = 0;
+        clearInterval(throttleTimer);
+        throttleTimer = null;
+        sendCmd('x');
+        updateUI();
+      }
+      thumb.classList.remove('active-fwd', 'active-rev');
+      fill.style.height = '0%';
+    }
+  }
+
+  track.addEventListener('pointerdown', (e) => {
+    if (!state.connected) { showToast('请先连接蓝牙或开启仿真'); return; }
+    if (!state.armed) { showToast('请先点击中央「启动引擎 START」'); vibrate(40); return; }
+    throttlePid = e.pointerId;
+    track.setPointerCapture(e.pointerId);
+    applyThrottlePointer(e.clientY);
+  });
+  track.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== throttlePid) return;
+    applyThrottlePointer(e.clientY);
+  });
+  function releaseThrottle(e) {
+    if (e.pointerId !== throttlePid) return;
+    throttlePid = null;
+    const wasMoving = state.throttleDir !== 0;
+    stopThrottleLoop();
+    if (wasMoving && state.connected) sendCmd('x');
+    updateUI();
+  }
+  track.addEventListener('pointerup', releaseThrottle);
+  track.addEventListener('pointercancel', releaseThrottle);
+
+  /* ==================== STEERING WHEEL (MULTI-TOUCH + 7° DISCRETE SYNC) ==================== */
+  const wheelStage = $('wheelStage');
+  let steerPid = null;
+  let steerStartX = 0;
+
+  function setSteerTarget(deg) {
+    const snapped = Math.max(-28, Math.min(28, Math.round(deg / 7) * 7));
+    if (snapped === state.steerDeg) return;
+    if (snapped === 0) {
+      sendCmd('c');
+      state.steerDeg = 0;
+    } else {
+      while (state.steerDeg < snapped) { sendCmd('d'); state.steerDeg += 7; }
+      while (state.steerDeg > snapped) { sendCmd('a'); state.steerDeg -= 7; }
+    }
+    vibrate(10);
+    updateUI();
+  }
+
+  window.nudgeSteer = (delta) => {
+    if (!state.connected) { showToast('请先连接蓝牙或开启仿真'); return; }
+    if (!state.armed) { showToast('请先点击中央「启动引擎 START」'); return; }
+    setSteerTarget(state.steerDeg + delta);
+  };
+  window.centerSteer = () => {
+    if (!state.connected) { showToast('请先连接蓝牙或开启仿真'); return; }
+    setSteerTarget(0);
+  };
+
+  wheelStage.addEventListener('pointerdown', (e) => {
+    if (!state.connected) { showToast('请先连接蓝牙或开启仿真'); return; }
+    if (!state.armed) { showToast('请先点击中央「启动引擎 START」'); vibrate(40); return; }
+    steerPid = e.pointerId;
+    steerStartX = e.clientX;
+    wheelStage.setPointerCapture(e.pointerId);
+  });
+  wheelStage.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== steerPid) return;
+    const dx = e.clientX - steerStartX;
+    // ±75px horizontal drag maps smoothly to ±28°
+    const deg = (dx / 75) * 28;
+    setSteerTarget(deg);
+  });
+  function releaseSteer(e) {
+    if (e.pointerId !== steerPid) return;
+    steerPid = null;
+    setSteerTarget(0); // realistic spring-return RC steering wheel!
+  }
+  wheelStage.addEventListener('pointerup', releaseSteer);
+  wheelStage.addEventListener('pointercancel', releaseSteer);
+
+  // Initial render
+  updateUI();
+})();
+</script>
+</body>
+</html>
