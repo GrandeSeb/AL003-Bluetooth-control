@@ -23,11 +23,21 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Build Debug APK
-        run: gradle assembleDebug
+      - name: Find Android project and Build Debug APK
+        run: |
+          FOUND=$(find . -name 'settings.gradle.kts' -print -quit)
+          if [ -z "$FOUND" ]; then
+            echo "ERROR: 仓库里未找到 settings.gradle.kts，请确认已上传 android_app 内的全部文件！"
+            find . -maxdepth 4
+            exit 1
+          fi
+          GRADLE_DIR=$(dirname "$FOUND")
+          echo "Found Gradle project in: $GRADLE_DIR"
+          cd "$GRADLE_DIR"
+          gradle assembleDebug
 
       - name: Upload ArcLight003 APK
         uses: actions/upload-artifact@v4
         with:
           name: ArcLight003-RC-Controller-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: "**/app/build/outputs/apk/debug/app-debug.apk"
